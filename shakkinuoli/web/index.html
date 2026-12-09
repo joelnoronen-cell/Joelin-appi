@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Shakkinuoli</title>
+<meta name="claude:search" content="Shakkinuoli is a chess helper: pick or paste a screenshot of a chess board and it finds the board, recognises the pieces and draws an arrow for the best move from the Stockfish engine. You check the recognised position on a small board, fix squares by tapping, then analyse and save the image. Dark analysis-board look, works on a phone.">
+<meta name="theme-color" content="#121a15">
+<style>
+/* VOICE  calm club analysis tool, short Finnish labels, nothing extra
+   IDEA   an analysis board beside the player's own screenshot
+   PICTURE the screenshot itself with the move arrows; the small check board below it
+   COLOUR felt green-black ground, wood board squares, move-green accent, blue/orange alternatives
+   TYPE   system UI, bold short headings; LAYOUT one column on phone, image | panel on wide screens */
+:root{color-scheme:light dark;--bg:light-dark(#eef1ec,#101712);--card:light-dark(#ffffff,#18211b);--card2:light-dark(#f3f5f1,#1f2a22);--ink:light-dark(#141a16,#e9eee9);--mute:light-dark(#5c6b60,#93a397);--line:light-dark(#d6ddd5,#2b382f);--acc:#2fbf4a;--acc-ink:#06210d;--alt1:#3a8ee8;--alt2:#f2a024;--warn:#e5534b;--unsure:#ff8c1a;--light:#ecd8b4;--dark:#b4885f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+header{display:flex;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top) + 14px) max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left))}
+header h1{font-size:24px;line-height:1.05;margin:0;letter-spacing:-.01em}
+header p{margin:2px 0 0;color:var(--mute);font-size:14px}
+header .sp{flex:1}
+main{display:grid;gap:16px;padding:0 max(16px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 140px) max(16px,env(safe-area-inset-left));max-width:1240px;margin:0 auto}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1fr) 390px;align-items:start;padding-bottom:32px}#panel{position:sticky;top:12px}}
+button,.btn{font:inherit;font-size:16px;border:0;border-radius:12px;min-height:44px;padding:10px 16px;background:var(--card2);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+button:focus-visible,.btn:focus-visible,input:focus-visible,.sq:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+.primary{background:var(--acc);color:var(--acc-ink);font-weight:700}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px}
+#stage{position:relative;overflow:hidden;min-height:300px;display:grid;place-items:center}
+#drop{display:grid;place-items:center;gap:14px;text-align:center;padding:36px 20px;width:100%;min-height:300px;border:2px dashed var(--line);border-radius:16px;margin:10px;width:calc(100% - 20px)}
+#drop.over{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 8%,transparent)}
+#drop h2{margin:0;font-size:22px;line-height:1.15;text-wrap:balance}
+#drop p{margin:0;color:var(--mute);max-width:34ch}
+.board-ill{width:120px;height:120px;border-radius:10px;overflow:hidden;position:relative;box-shadow:0 6px 18px rgb(0 0 0/.25);background:repeating-conic-gradient(var(--dark) 0 25%,var(--light) 0 50%) 0 0/50% 50%}
+.board-ill svg{position:absolute;inset:0}
+#paste{min-height:44px;border:1px solid var(--line);border-radius:12px;padding:10px 14px;color:var(--mute);background:var(--card2);width:min(100%,300px);font-size:16px;-webkit-user-select:text;user-select:text}
+#paste:empty::before{content:"Pidä pohjassa → Sijoita";}
+#result{display:none;width:100%}
+#result img{display:block;width:100%;height:auto;border-radius:16px}
+#stage.has #drop{display:none}#stage.has #result{display:block}
+.stagebar{display:flex;gap:8px;flex-wrap:wrap;padding:10px}
+.stagebar .btn,.stagebar button{padding:10px 12px}
+.stagebar .sp{flex:1}
+#moves{display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:600px){#moves{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr)}}
+.mv{display:flex;gap:12px;padding:12px 14px;align-items:stretch}
+.mv b.bar{width:6px;border-radius:3px;flex:none}
+.mv small{display:block;color:var(--mute);font-size:13px}
+.mv .san{font-size:20px;font-weight:750;line-height:1.2}
+.mv .ev{font-variant-numeric:tabular-nums;white-space:nowrap}
+.mv .pv{color:var(--mute);font-size:13px;overflow-wrap:anywhere}
+.mv.best .san{font-size:24px}
+.note{color:var(--mute);font-size:13px;margin:6px 2px 0}
+#panel{padding:16px;display:grid;gap:14px}
+#panel h2{margin:0;font-size:20px;line-height:1.1}
+.hint{color:var(--mute);font-size:14px;margin:-8px 0 0}
+#mini{position:relative;display:grid;grid-template-columns:18px repeat(8,1fr);grid-template-rows:repeat(8,1fr) 18px;width:min(100%,360px);aspect-ratio:1/1;margin:0 auto}
+.sq{border:0;border-radius:0;min-height:0;padding:0;position:relative;display:block}
+.sq img{width:92%;height:92%;margin:4%;display:block;pointer-events:none}
+.sq.l{background:var(--light)}.sq.d{background:var(--dark)}
+.sq.u::after{content:"";position:absolute;inset:2px;border:3px solid var(--unsure);border-radius:3px}
+.co{font-size:12px;color:var(--mute);display:grid;place-items:center}
+#mini svg{position:absolute;left:calc(100% * 18 / 360);top:0;width:calc(100% - 100% * 18 / 360);height:calc(100% - 100% * 18 / 360);pointer-events:none}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.seg{display:inline-flex;background:var(--card2);border-radius:12px;padding:3px}
+.seg button{background:transparent;min-height:38px;padding:6px 16px;border-radius:9px}
+.seg button[aria-pressed=true]{background:var(--acc);color:var(--acc-ink);font-weight:700}
+label.tg{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
+label.tg input{width:22px;height:22px;accent-color:var(--acc)}
+.fen{display:flex;gap:8px}
+.fen input{flex:1;font:14px ui-monospace,Menlo,Consolas,monospace;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--ink);min-height:44px}
+#warn{color:var(--warn);font-size:14px;white-space:pre-line}
+#warn:empty{display:none}
+.depth{display:grid;grid-template-columns:auto minmax(0,1fr) 3.5em;gap:12px;align-items:center}
+.depth input{width:100%;accent-color:var(--acc);min-height:32px}
+#analyse{width:100%;font-size:18px;min-height:52px}
+#status{font-size:14px;color:var(--mute);min-height:1.5em}
+#status.err{color:var(--warn)}
+.prog{height:4px;border-radius:2px;background:var(--card2);overflow:hidden;display:none}
+.prog i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+.sheet{position:fixed;inset:0;background:rgb(0 0 0/.5);display:none;align-items:end;justify-content:center;z-index:10}
+.sheet.open{display:flex}
+.sheet>div{background:var(--card);width:min(100%,560px);max-height:88vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px 18px calc(env(safe-area-inset-bottom) + 18px)}
+@media(min-width:600px){.sheet{align-items:center}.sheet>div{border-radius:20px}}
+.sheet h3{margin:0 0 6px;font-size:20px}
+.pick{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:12px 0}
+.pick button{padding:4px;aspect-ratio:1/1;background:var(--light)}
+.pick button:nth-child(even){background:var(--dark)}
+.pick img{width:100%;height:100%}
+.list{display:grid;gap:8px;margin-top:8px}
+.list div{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--card2);border-radius:12px}
+.list div span{flex:1}
+.list small{color:var(--mute)}
+input[type=text].name{font:inherit;font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--ink);min-height:44px;width:100%}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){.prog i{transition:none}}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Shakkinuoli</h1><p>Paras siirto suoraan kuvaan</p></div>
+  <span class="sp"></span>
+  <button id="calBtn" type="button">Kalibroi</button>
+</header>
+<main>
+  <section>
+    <div id="stage" class="card">
+      <div id="drop">
+        <div class="board-ill" aria-hidden="true">
+          <svg viewBox="0 0 120 120"><path d="M38 96 L38 52 L76 52" fill="none" stroke="#2fbf4a" stroke-width="10" stroke-linejoin="round" opacity=".95"/><path d="M74 38 L96 52 L74 66 Z" fill="#2fbf4a"/></svg>
+        </div>
+        <h2>Anna kuva shakkilaudasta</h2>
+        <p>Kuvakaappaus chess.comista tai lichessistä. Ohjelma etsii laudan, tunnistaa nappulat ja piirtää parhaan siirron.</p>
+        <label class="btn primary" for="file">Valitse kuva</label>
+        <input id="file" class="vh" type="file" accept="image/*">
+        <div id="paste" contenteditable="true" aria-label="Liitä kuva tähän" inputmode="none"></div>
+      </div>
+      <div id="result">
+        <img id="out" alt="Shakkilauta ja parhaan siirron nuoli">
+        <div class="stagebar">
+          <label class="btn" for="file">Vaihda kuva</label>
+          <span class="sp"></span>
+          <button id="save" type="button" disabled>Tallenna kuva</button>
+          <button id="copy" type="button" disabled>Kopioi</button>
+        </div>
+      </div>
+    </div>
+    <div id="movesWrap" hidden>
+      <div id="moves" style="margin-top:12px"></div>
+      <p class="note">Arviot valkean näkökulmasta: + valkea paremmin, − musta paremmin. Kuvaa voi myös painaa pitkään ja tallentaa sen.</p>
+    </div>
+  </section>
+
+  <section id="panel" class="card" aria-label="Aseman tarkistus">
+    <h2>Tarkista asema</h2>
+    <p class="hint">Napauta ruutua korjataksesi nappulan. Oranssi reunus = epävarma.</p>
+    <div id="mini"></div>
+    <div class="row"><span>Vuorossa</span>
+      <div class="seg" role="group" aria-label="Vuoro"><button id="tw" type="button" aria-pressed="true">Valkea</button><button id="tb" type="button" aria-pressed="false">Musta</button></div>
+    </div>
+    <label class="tg"><input id="flip" type="checkbox"> Lauta käännetty (musta alhaalla)</label>
+    <div id="analyseBar"><button id="analyse" class="primary" type="button" disabled>Analysoi</button></div>
+    <div id="status" role="status" aria-live="polite"></div>
+    <div class="prog" id="prog"><i></i></div>
+    <div id="castle" class="hint" style="margin:0">Linnoitusoikeudet: ei</div>
+    <div class="fen"><input id="fen" aria-label="FEN" spellcheck="false" autocapitalize="off" autocomplete="off"><button id="copyFen" type="button">Kopioi</button></div>
+    <div id="warn"></div>
+    <div class="depth"><label for="depth">Syvyys</label><input id="depth" type="range" min="8" max="26" step="1" value="18"><output id="depthOut" style="font-variant-numeric:tabular-nums;text-align:right">18</output></div>
+    <p class="hint" style="margin:-6px 0 0">Syvyys 14–20 sopii puhelimelle; suurempi on tarkempi mutta hitaampi.</p>
+  </section>
+</main>
+
+<div class="sheet" id="pickSheet" role="dialog" aria-modal="true" aria-labelledby="pickTitle"><div>
+  <h3 id="pickTitle">Ruutu</h3>
+  <div class="pick" id="pick"></div>
+  <div class="row"><button id="pickEmpty" type="button">Tyhjä ruutu</button><span style="flex:1"></span><button id="pickClose" type="button">Sulje</button></div>
+</div></div>
+
+<div class="sheet" id="calSheet" role="dialog" aria-modal="true" aria-labelledby="calTitle"><div>
+  <h3 id="calTitle">Kalibrointi</h3>
+  <p class="hint" style="margin:0 0 10px">Lichessin oletusnappulat toimivat valmiiksi. Muille (esim. chess.com) anna kerran kuvakaappaus <b>aloitusasemasta</b> samalla teemalla, jota käytät, ilman siirtokorostuksia. Kalibrointi tallentuu tähän selaimeen.</p>
+  <label for="calName" class="hint" style="margin:0">Nimi</label>
+  <input id="calName" class="name" type="text" value="chesscom" autocomplete="off">
+  <div class="row" style="margin-top:10px">
+    <label class="btn primary" for="calFile">Valitse aloitusaseman kuva</label>
+    <input id="calFile" class="vh" type="file" accept="image/*">
+    <button id="calCurrent" type="button" disabled>Käytä nykyistä kuvaa</button>
+  </div>
+  <p id="calInfo" class="hint" style="margin:10px 0 0;min-height:1.5em"></p>
+  <h3 style="font-size:16px;margin-top:14px">Tallennetut</h3>
+  <div class="list" id="calList"></div>
+  <div class="row" style="margin-top:14px;justify-content:flex-end"><button id="calClose" type="button">Valmis</button></div>
+</div></div>
+
+<script src="vendor/chess-0.10.3.js"></script>
+<script src="templates.js"></script>
+<script src="vision.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

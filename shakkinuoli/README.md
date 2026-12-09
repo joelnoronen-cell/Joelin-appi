@@ -13,6 +13,13 @@ siirrosta. Analyysin tekee Stockfish.
   läpikuultavina nuolina, kaikki arvioineen (esim. `+1.20` tai `Matti 3 (valkea)`).
 - Kuvan voi tallentaa tiedostoksi tai kopioida leikepöydälle.
 
+## iPhone (web-versio)
+
+Kansiossa `web/` on sama ohjelma selainversiona. Se toimii iPhonella ilman asennusta:
+avaa Shakkinuolen linkki Claude-sovelluksessa tai Safarissa ja valitse kuvakaappaus
+kuvista. Laudan ja nappuloiden tunnistus sekä Stockfish 18 (lite, WebAssembly) ajetaan
+kokonaan puhelimessa. Kalibroinnit tallentuvat selaimeen.
+
 ---
 
 ## Asennus
