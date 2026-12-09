@@ -1,0 +1,4 @@
+# Vain testejä varten (testikuvien generointi python-chessin SVG:stä)
+-r requirements.txt
+cairosvg>=2.7
+pytest>=7

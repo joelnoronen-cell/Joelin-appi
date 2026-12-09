@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+config.json
+virheloki.txt
+stockfish/
+# Omat kalibroinnit pidetään paikallisina; valmis oletus on mukana versionhallinnassa.
+templates/*
+!templates/lichess_oletus/

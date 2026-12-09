@@ -1,0 +1,3 @@
+# .bat tallennetaan CRLF-rivinvaihdoin sellaisenaan (cmd.exe vaatii ne)
+*.bat -text
+*.png binary

@@ -1,0 +1,15 @@
+{
+  "name": "lichess_oletus",
+  "created": "valmis oletus (lichess cburnett)",
+  "light_square_bgr": [
+    181.0,
+    217.0,
+    240.0
+  ],
+  "dark_square_bgr": [
+    99.0,
+    136.0,
+    181.0
+  ],
+  "calibration_flipped": false
+}
